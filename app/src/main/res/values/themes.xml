@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Tema claro do aplicativo com barra superior (ActionBar) -->
 <resources>
     <style name="Theme.MeuDiarioDeViagens" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
         <item name="colorPrimary">@color/cor_primaria</item>

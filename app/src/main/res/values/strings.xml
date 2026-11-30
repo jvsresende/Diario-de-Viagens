@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Textos exibidos na interface do aplicativo -->
 <resources>
     <string name="app_name">Meu Diário de Viagens</string>
     <string name="mensagem_projeto_base">Projeto base configurado com sucesso. Em breve seus registros de viagem aparecerão aqui.</string>

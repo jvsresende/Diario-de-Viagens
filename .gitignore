@@ -1,25 +1,3 @@
-# Arquivos gerados pelo Gradle e compilação
-.gradle/
+
 build/
 app/build/
-
-# Configurações locais da máquina (caminho do Android SDK)
-local.properties
-
-# Arquivos de configuração do Android Studio / IntelliJ
-.idea/
-*.iml
-
-# Arquivos temporários e artefatos de build
-captures/
-.externalNativeBuild/
-.cxx/
-*.apk
-*.aab
-*.ap_
-*.dex
-*.class
-
-# Arquivos do sistema operacional
-.DS_Store
-Thumbs.db
