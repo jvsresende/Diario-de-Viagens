@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema escuro do aplicativo -->
+<resources>
+    <style name="Theme.MeuDiarioDeViagens" parent="Theme.MaterialComponents.DayNight.DarkActionBar">
+        <item name="colorPrimary">@color/cor_primaria</item>
+        <item name="colorPrimaryVariant">@color/cor_primaria_escura</item>
+        <item name="colorOnPrimary">@color/branco</item>
+        <item name="colorSecondary">@color/cor_destaque</item>
+        <item name="colorSecondaryVariant">@color/cor_destaque_escura</item>
+        <item name="colorOnSecondary">@color/preto</item>
+        <item name="android:statusBarColor">@color/cor_primaria_escura</item>
+    </style>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta de cores do aplicativo Meu Diário de Viagens -->
+<resources>
+    <color name="cor_primaria">#1E6091</color>
+    <color name="cor_primaria_escura">#184E77</color>
+    <color name="cor_destaque">#F4A261</color>
+    <color name="cor_destaque_escura">#E76F51</color>
+    <color name="fundo_tela">#F8F9FA</color>
+    <color name="texto_principal">#212529</color>
+    <color name="texto_secundario">#6C757D</color>
+    <color name="branco">#FFFFFF</color>
+    <color name="preto">#000000</color>
+    <color name="vermelho_erro">#D62828</color>
+</resources>
