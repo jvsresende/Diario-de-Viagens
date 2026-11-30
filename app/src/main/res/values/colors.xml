@@ -5,6 +5,7 @@
     <color name="cor_destaque">#F4A261</color>
     <color name="cor_destaque_escura">#E76F51</color>
     <color name="fundo_tela">#F8F9FA</color>
+    <color name="borda_card">#DEE2E6</color>
     <color name="texto_principal">#212529</color>
     <color name="texto_secundario">#6C757D</color>
     <color name="branco">#FFFFFF</color>

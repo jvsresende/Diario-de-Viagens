@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Meu Diário de Viagens</string>
-    <string name="mensagem_projeto_base">Projeto base configurado com sucesso. Em breve seus registros de viagem aparecerão aqui.</string>
+    <string name="btn_novo_registro">Novo registro</string>
+    <string name="btn_abrir_mapa">Ver no mapa</string>
+    <string name="lista_vazia">Nenhum local registrado ainda.\nToque em "Novo registro" para começar seu diário.</string>
+    <string name="descricao_miniatura_foto">Miniatura da foto do local</string>
+    <string name="aviso_cadastro_em_breve">Tela de cadastro será adicionada no próximo commit.</string>
+    <string name="aviso_mapa_em_breve">Tela de mapa será adicionada em breve.</string>
 </resources>
