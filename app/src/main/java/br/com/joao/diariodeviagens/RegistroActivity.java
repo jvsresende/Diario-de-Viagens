@@ -1,6 +1,7 @@
 package br.com.joao.diariodeviagens;
 
 import android.app.DatePickerDialog;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.Button;
@@ -11,14 +12,18 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.Locale;
 
 import br.com.joao.diariodeviagens.DAO.RegistroDAO;
 import br.com.joao.diariodeviagens.Model.RegistroModel;
 
 public class RegistroActivity extends AppCompatActivity {
+
+    public static final String EXTRA_REGISTRO = "extra_registro";
 
     private TextInputEditText edtTitulo;
     private TextInputEditText edtLocal;
@@ -28,6 +33,7 @@ public class RegistroActivity extends AppCompatActivity {
     private Button btnSalvar;
 
     private RegistroDAO registroDAO;
+    private RegistroModel registroEdicao;
     private final Calendar calendarioSelecionado = Calendar.getInstance();
     private final SimpleDateFormat formatoData = new SimpleDateFormat("dd/MM/yyyy", new Locale("pt", "BR"));
 
@@ -35,11 +41,6 @@ public class RegistroActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_registro);
-
-        if (getSupportActionBar() != null) {
-            getSupportActionBar().setTitle(R.string.titulo_novo_registro);
-            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-        }
 
         registroDAO = new RegistroDAO(this);
 
@@ -50,7 +51,20 @@ public class RegistroActivity extends AppCompatActivity {
         ratingAvaliacao = findViewById(R.id.ratingAvaliacao);
         btnSalvar = findViewById(R.id.btnSalvar);
 
-        atualizarCampoData();
+        registroEdicao = obterRegistroExtra();
+
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().setDisplayHomeAsUpEnabled(true);
+            getSupportActionBar().setTitle(
+                    registroEdicao != null ? R.string.titulo_editar_registro : R.string.titulo_novo_registro
+            );
+        }
+
+        if (registroEdicao != null) {
+            preencherFormularioEdicao(registroEdicao);
+        } else {
+            atualizarCampoData();
+        }
 
         edtData.setOnClickListener(v -> abrirSeletorData());
         btnSalvar.setOnClickListener(v -> salvarRegistro());
@@ -66,6 +80,38 @@ public class RegistroActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         registroDAO.close();
+    }
+
+    // Usa a sobrecarga com classe no Android 13+ (API 33) e mantém compatibilidade com minSdk 23.
+    @SuppressWarnings("deprecation")
+    private RegistroModel obterRegistroExtra() {
+        if (getIntent() == null || !getIntent().hasExtra(EXTRA_REGISTRO)) {
+            return null;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return getIntent().getSerializableExtra(EXTRA_REGISTRO, RegistroModel.class);
+        }
+        return (RegistroModel) getIntent().getSerializableExtra(EXTRA_REGISTRO);
+    }
+
+    private void preencherFormularioEdicao(RegistroModel registro) {
+        edtTitulo.setText(registro.getTitulo());
+        edtLocal.setText(registro.getLocal());
+        edtData.setText(registro.getData());
+        edtObservacoes.setText(registro.getObservacoes());
+        ratingAvaliacao.setRating(registro.getAvaliacao());
+        btnSalvar.setText(R.string.btn_atualizar_registro);
+
+        // Sincroniza o calendário para o DatePickerDialog abrir na data já salva.
+        if (!TextUtils.isEmpty(registro.getData())) {
+            try {
+                Date dataSalva = formatoData.parse(registro.getData());
+                if (dataSalva != null) {
+                    calendarioSelecionado.setTime(dataSalva);
+                }
+            } catch (ParseException ignored) {
+            }
+        }
     }
 
     private void abrirSeletorData() {
@@ -115,20 +161,31 @@ public class RegistroActivity extends AppCompatActivity {
             return;
         }
 
-        RegistroModel registro = new RegistroModel();
+        // Em edição, reaproveita o objeto existente para manter o ID e campos de mídia/GPS.
+        RegistroModel registro = registroEdicao != null ? registroEdicao : new RegistroModel();
         registro.setTitulo(titulo);
         registro.setLocal(local);
         registro.setData(data);
         registro.setObservacoes(observacoes);
         registro.setAvaliacao(avaliacao);
 
-        long idGerado = registroDAO.inserir(registro);
-        if (idGerado != -1) {
-            Toast.makeText(this, R.string.msg_registro_salvo, Toast.LENGTH_SHORT).show();
-            // Ao finalizar, a MainActivity recarrega a lista no onResume().
-            finish();
+        if (registroEdicao != null) {
+            int linhasAtualizadas = registroDAO.atualizar(registro);
+            if (linhasAtualizadas > 0) {
+                Toast.makeText(this, R.string.msg_registro_atualizado, Toast.LENGTH_SHORT).show();
+                finish();
+            } else {
+                Toast.makeText(this, R.string.erro_atualizar_registro, Toast.LENGTH_SHORT).show();
+            }
         } else {
-            Toast.makeText(this, R.string.erro_salvar_registro, Toast.LENGTH_SHORT).show();
+            long idGerado = registroDAO.inserir(registro);
+            if (idGerado != -1) {
+                Toast.makeText(this, R.string.msg_registro_salvo, Toast.LENGTH_SHORT).show();
+                // Ao finalizar, a MainActivity recarrega a lista no onResume().
+                finish();
+            } else {
+                Toast.makeText(this, R.string.erro_salvar_registro, Toast.LENGTH_SHORT).show();
+            }
         }
     }
 
