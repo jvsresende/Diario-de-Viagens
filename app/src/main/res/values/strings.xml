@@ -23,6 +23,15 @@
     <string name="msg_registro_atualizado">Registro atualizado com sucesso!</string>
     <string name="erro_atualizar_registro">Erro ao atualizar o registro.</string>
 
+    <string name="label_foto">Foto do local</string>
+    <string name="btn_tirar_foto">Tirar foto</string>
+    <string name="status_sem_foto">Nenhuma foto capturada</string>
+    <string name="status_foto_salva">Foto capturada: %1$s</string>
+    <string name="msg_foto_capturada">Foto capturada com sucesso!</string>
+    <string name="permissao_camera_negada">Permissão de câmera negada. Você ainda pode salvar o registro sem foto.</string>
+    <string name="erro_sem_app_camera">Nenhum aplicativo de câmera encontrado no dispositivo.</string>
+    <string name="erro_criar_arquivo_foto">Não foi possível criar o arquivo para salvar a foto.</string>
+
     <string name="menu_excluir">Excluir</string>
     <string name="dialog_titulo_excluir">Excluir registro</string>
     <string name="dialog_mensagem_excluir">Deseja realmente excluir \"%1$s\"?</string>

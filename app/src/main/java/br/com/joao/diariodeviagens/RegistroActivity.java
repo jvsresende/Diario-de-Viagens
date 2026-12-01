@@ -1,17 +1,32 @@
 package br.com.joao.diariodeviagens;
 
+import android.Manifest;
 import android.app.DatePickerDialog;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.widget.Button;
 import android.widget.RatingBar;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 
 import com.google.android.material.textfield.TextInputEditText;
 
+import java.io.File;
+import java.io.IOException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -25,17 +40,41 @@ public class RegistroActivity extends AppCompatActivity {
 
     public static final String EXTRA_REGISTRO = "extra_registro";
 
+    private static final int REQ_PERMISSAO_CAMERA = 100;
+    private static final String KEY_CAMINHO_FOTO = "key_caminho_foto";
+    private static final String KEY_CAMINHO_FOTO_TEMP = "key_caminho_foto_temp";
+
     private TextInputEditText edtTitulo;
     private TextInputEditText edtLocal;
     private TextInputEditText edtData;
     private TextInputEditText edtObservacoes;
     private RatingBar ratingAvaliacao;
+    private Button btnTirarFoto;
+    private TextView txtStatusFoto;
     private Button btnSalvar;
 
     private RegistroDAO registroDAO;
     private RegistroModel registroEdicao;
+    private String caminhoFotoAtual;
+    private String caminhoFotoTemporaria;
+
     private final Calendar calendarioSelecionado = Calendar.getInstance();
     private final SimpleDateFormat formatoData = new SimpleDateFormat("dd/MM/yyyy", new Locale("pt", "BR"));
+
+    private final ActivityResultLauncher<Intent> cameraLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK && !TextUtils.isEmpty(caminhoFotoTemporaria)) {
+                    File arquivoFoto = new File(caminhoFotoTemporaria);
+                    if (arquivoFoto.exists() && arquivoFoto.length() > 0) {
+                        caminhoFotoAtual = caminhoFotoTemporaria;
+                        caminhoFotoTemporaria = null;
+                        atualizarStatusFoto();
+                        Toast.makeText(this, R.string.msg_foto_capturada, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                }
+                descartarFotoTemporaria();
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -49,6 +88,8 @@ public class RegistroActivity extends AppCompatActivity {
         edtData = findViewById(R.id.edtData);
         edtObservacoes = findViewById(R.id.edtObservacoes);
         ratingAvaliacao = findViewById(R.id.ratingAvaliacao);
+        btnTirarFoto = findViewById(R.id.btnTirarFoto);
+        txtStatusFoto = findViewById(R.id.txtStatusFoto);
         btnSalvar = findViewById(R.id.btnSalvar);
 
         registroEdicao = obterRegistroExtra();
@@ -66,8 +107,35 @@ public class RegistroActivity extends AppCompatActivity {
             atualizarCampoData();
         }
 
+        // Restaura caminhos caso a Activity seja recriada enquanto o app de câmera está aberto.
+        if (savedInstanceState != null) {
+            caminhoFotoAtual = savedInstanceState.getString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
+            caminhoFotoTemporaria = savedInstanceState.getString(KEY_CAMINHO_FOTO_TEMP);
+        }
+        atualizarStatusFoto();
+
         edtData.setOnClickListener(v -> abrirSeletorData());
+        btnTirarFoto.setOnClickListener(v -> verificarPermissaoEAbrirCamera());
         btnSalvar.setOnClickListener(v -> salvarRegistro());
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
+        outState.putString(KEY_CAMINHO_FOTO_TEMP, caminhoFotoTemporaria);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PERMISSAO_CAMERA) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                abrirCamera();
+            } else {
+                Toast.makeText(this, R.string.permissao_camera_negada, Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     @Override
@@ -101,6 +169,7 @@ public class RegistroActivity extends AppCompatActivity {
         edtObservacoes.setText(registro.getObservacoes());
         ratingAvaliacao.setRating(registro.getAvaliacao());
         btnSalvar.setText(R.string.btn_atualizar_registro);
+        caminhoFotoAtual = registro.getCaminhoFoto();
 
         // Sincroniza o calendário para o DatePickerDialog abrir na data já salva.
         if (!TextUtils.isEmpty(registro.getData())) {
@@ -112,6 +181,77 @@ public class RegistroActivity extends AppCompatActivity {
             } catch (ParseException ignored) {
             }
         }
+    }
+
+    private void verificarPermissaoEAbrirCamera() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED) {
+            abrirCamera();
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.CAMERA},
+                    REQ_PERMISSAO_CAMERA
+            );
+        }
+    }
+
+    private void abrirCamera() {
+        Intent intentCamera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+        if (intentCamera.resolveActivity(getPackageManager()) == null) {
+            Toast.makeText(this, R.string.erro_sem_app_camera, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        File arquivoFoto;
+        try {
+            arquivoFoto = criarArquivoFoto();
+        } catch (IOException e) {
+            Toast.makeText(this, R.string.erro_criar_arquivo_foto, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        caminhoFotoTemporaria = arquivoFoto.getAbsolutePath();
+
+        // FileProvider gera uma URI segura (content://) para o app de câmera gravar a foto.
+        Uri fotoUri = FileProvider.getUriForFile(
+                this,
+                getPackageName() + ".fileprovider",
+                arquivoFoto
+        );
+        intentCamera.putExtra(MediaStore.EXTRA_OUTPUT, fotoUri);
+        intentCamera.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        cameraLauncher.launch(intentCamera);
+    }
+
+    private File criarArquivoFoto() throws IOException {
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        File diretorio = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        if (diretorio == null) {
+            throw new IOException("Diretório de imagens indisponível.");
+        }
+        return File.createTempFile("FOTO_" + timestamp + "_", ".jpg", diretorio);
+    }
+
+    private void descartarFotoTemporaria() {
+        if (!TextUtils.isEmpty(caminhoFotoTemporaria)) {
+            File arquivo = new File(caminhoFotoTemporaria);
+            if (arquivo.exists()) {
+                arquivo.delete();
+            }
+            caminhoFotoTemporaria = null;
+        }
+    }
+
+    private void atualizarStatusFoto() {
+        if (!TextUtils.isEmpty(caminhoFotoAtual)) {
+            File arquivo = new File(caminhoFotoAtual);
+            if (arquivo.exists()) {
+                txtStatusFoto.setText(getString(R.string.status_foto_salva, arquivo.getName()));
+                return;
+            }
+        }
+        txtStatusFoto.setText(R.string.status_sem_foto);
     }
 
     private void abrirSeletorData() {
@@ -168,6 +308,7 @@ public class RegistroActivity extends AppCompatActivity {
         registro.setData(data);
         registro.setObservacoes(observacoes);
         registro.setAvaliacao(avaliacao);
+        registro.setCaminhoFoto(caminhoFotoAtual);
 
         if (registroEdicao != null) {
             int linhasAtualizadas = registroDAO.atualizar(registro);
