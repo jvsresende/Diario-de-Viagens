@@ -1,5 +1,6 @@
 package br.com.joao.diariodeviagens;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.widget.Button;
 import android.widget.ListView;
@@ -42,9 +43,10 @@ public class MainActivity extends AppCompatActivity {
         adapter = new RegistroAdapter(this, new ArrayList<>());
         listViewRegistros.setAdapter(adapter);
 
-        btnNovoRegistro.setOnClickListener(v ->
-                Toast.makeText(this, R.string.aviso_cadastro_em_breve, Toast.LENGTH_SHORT).show()
-        );
+        btnNovoRegistro.setOnClickListener(v -> {
+            Intent intent = new Intent(this, RegistroActivity.class);
+            startActivity(intent);
+        });
 
         btnAbrirMapa.setOnClickListener(v ->
                 Toast.makeText(this, R.string.aviso_mapa_em_breve, Toast.LENGTH_SHORT).show()

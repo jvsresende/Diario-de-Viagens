@@ -5,6 +5,17 @@
     <string name="btn_abrir_mapa">Ver no mapa</string>
     <string name="lista_vazia">Nenhum local registrado ainda.\nToque em "Novo registro" para começar seu diário.</string>
     <string name="descricao_miniatura_foto">Miniatura da foto do local</string>
-    <string name="aviso_cadastro_em_breve">Tela de cadastro será adicionada no próximo commit.</string>
     <string name="aviso_mapa_em_breve">Tela de mapa será adicionada em breve.</string>
+
+    <string name="titulo_novo_registro">Novo registro</string>
+    <string name="hint_titulo">Título da viagem *</string>
+    <string name="hint_local">Nome do local *</string>
+    <string name="hint_data">Data da visita *</string>
+    <string name="label_avaliacao">Avaliação (0 a 5 estrelas)</string>
+    <string name="hint_observacoes">Observações</string>
+    <string name="btn_salvar_registro">Salvar registro</string>
+    <string name="erro_campo_obrigatorio">Campo obrigatório</string>
+    <string name="erro_data_obrigatoria">Selecione uma data.</string>
+    <string name="msg_registro_salvo">Registro salvo com sucesso!</string>
+    <string name="erro_salvar_registro">Erro ao salvar o registro.</string>
 </resources>
