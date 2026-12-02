@@ -4,13 +4,16 @@ import android.Manifest;
 import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.view.View;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.RatingBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,6 +44,8 @@ public class RegistroActivity extends AppCompatActivity {
     public static final String EXTRA_REGISTRO = "extra_registro";
 
     private static final int REQ_PERMISSAO_CAMERA = 100;
+    private static final int LARGURA_PREVIEW_PX = 900;
+    private static final int ALTURA_PREVIEW_PX = 600;
     private static final String KEY_CAMINHO_FOTO = "key_caminho_foto";
     private static final String KEY_CAMINHO_FOTO_TEMP = "key_caminho_foto_temp";
 
@@ -49,6 +54,7 @@ public class RegistroActivity extends AppCompatActivity {
     private TextInputEditText edtData;
     private TextInputEditText edtObservacoes;
     private RatingBar ratingAvaliacao;
+    private ImageView imgPreviewFoto;
     private Button btnTirarFoto;
     private TextView txtStatusFoto;
     private Button btnSalvar;
@@ -68,7 +74,7 @@ public class RegistroActivity extends AppCompatActivity {
                     if (arquivoFoto.exists() && arquivoFoto.length() > 0) {
                         caminhoFotoAtual = caminhoFotoTemporaria;
                         caminhoFotoTemporaria = null;
-                        atualizarStatusFoto();
+                        atualizarExibicaoFoto();
                         Toast.makeText(this, R.string.msg_foto_capturada, Toast.LENGTH_SHORT).show();
                         return;
                     }
@@ -88,6 +94,7 @@ public class RegistroActivity extends AppCompatActivity {
         edtData = findViewById(R.id.edtData);
         edtObservacoes = findViewById(R.id.edtObservacoes);
         ratingAvaliacao = findViewById(R.id.ratingAvaliacao);
+        imgPreviewFoto = findViewById(R.id.imgPreviewFoto);
         btnTirarFoto = findViewById(R.id.btnTirarFoto);
         txtStatusFoto = findViewById(R.id.txtStatusFoto);
         btnSalvar = findViewById(R.id.btnSalvar);
@@ -112,7 +119,7 @@ public class RegistroActivity extends AppCompatActivity {
             caminhoFotoAtual = savedInstanceState.getString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
             caminhoFotoTemporaria = savedInstanceState.getString(KEY_CAMINHO_FOTO_TEMP);
         }
-        atualizarStatusFoto();
+        atualizarExibicaoFoto();
 
         edtData.setOnClickListener(v -> abrirSeletorData());
         btnTirarFoto.setOnClickListener(v -> verificarPermissaoEAbrirCamera());
@@ -243,15 +250,24 @@ public class RegistroActivity extends AppCompatActivity {
         }
     }
 
-    private void atualizarStatusFoto() {
-        if (!TextUtils.isEmpty(caminhoFotoAtual)) {
+    private void atualizarExibicaoFoto() {
+        Bitmap preview = ImagemHelper.carregarBitmapRedimensionado(
+                caminhoFotoAtual,
+                LARGURA_PREVIEW_PX,
+                ALTURA_PREVIEW_PX
+        );
+        if (preview != null) {
             File arquivo = new File(caminhoFotoAtual);
-            if (arquivo.exists()) {
-                txtStatusFoto.setText(getString(R.string.status_foto_salva, arquivo.getName()));
-                return;
-            }
+            imgPreviewFoto.setImageBitmap(preview);
+            imgPreviewFoto.setVisibility(View.VISIBLE);
+            txtStatusFoto.setText(getString(R.string.status_foto_salva, arquivo.getName()));
+            btnTirarFoto.setText(R.string.btn_alterar_foto);
+        } else {
+            imgPreviewFoto.setImageDrawable(null);
+            imgPreviewFoto.setVisibility(View.GONE);
+            txtStatusFoto.setText(R.string.status_sem_foto);
+            btnTirarFoto.setText(R.string.btn_tirar_foto);
         }
-        txtStatusFoto.setText(R.string.status_sem_foto);
     }
 
     private void abrirSeletorData() {

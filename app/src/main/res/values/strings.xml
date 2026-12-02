@@ -24,7 +24,9 @@
     <string name="erro_atualizar_registro">Erro ao atualizar o registro.</string>
 
     <string name="label_foto">Foto do local</string>
+    <string name="descricao_preview_foto">Prévia da foto do local</string>
     <string name="btn_tirar_foto">Tirar foto</string>
+    <string name="btn_alterar_foto">Tirar outra foto</string>
     <string name="status_sem_foto">Nenhuma foto capturada</string>
     <string name="status_foto_salva">Foto capturada: %1$s</string>
     <string name="msg_foto_capturada">Foto capturada com sucesso!</string>
