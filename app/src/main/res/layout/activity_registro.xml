@@ -165,6 +165,71 @@
             android:textColor="@color/texto_secundario"
             android:textSize="13sp" />
 
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/label_audio"
+            android:textColor="@color/texto_principal"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnGravarAudio"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="@string/btn_gravar_audio"
+                android:textColor="@color/cor_primaria"
+                app:cornerRadius="8dp"
+                app:strokeColor="@color/cor_primaria" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPararAudio"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="@string/btn_parar_audio"
+                android:textColor="@color/vermelho_erro"
+                app:cornerRadius="8dp"
+                app:strokeColor="@color/vermelho_erro" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnOuvirAudio"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:enabled="false"
+                android:text="@string/btn_ouvir_audio"
+                android:textColor="@color/cor_primaria"
+                app:cornerRadius="8dp"
+                app:strokeColor="@color/cor_primaria" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/txtStatusAudio"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/status_sem_audio"
+            android:textColor="@color/texto_secundario"
+            android:textSize="13sp" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnSalvar"
             android:layout_width="match_parent"

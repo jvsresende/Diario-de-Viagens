@@ -46,6 +46,21 @@
     <string name="erro_gps_desativado">Ative o GPS ou a localização do aparelho para obter as coordenadas.</string>
     <string name="erro_localizacao_indisponivel">Não foi possível obter a localização no momento. Tente novamente em local aberto.</string>
 
+    <string name="label_audio">Nota de voz (áudio)</string>
+    <string name="btn_gravar_audio">Gravar</string>
+    <string name="btn_parar_audio">Parar</string>
+    <string name="btn_ouvir_audio">Ouvir</string>
+    <string name="status_sem_audio">Nenhuma nota de voz gravada</string>
+    <string name="status_gravando_audio">Gravando nota de voz...</string>
+    <string name="status_reproduzindo_audio">Reproduzindo nota de voz...</string>
+    <string name="status_audio_salvo">Áudio salvo: %1$s</string>
+    <string name="msg_gravacao_iniciada">Gravação iniciada.</string>
+    <string name="msg_audio_salvo">Nota de voz gravada com sucesso!</string>
+    <string name="permissao_audio_negada">Permissão de microfone negada. Você ainda pode salvar o registro sem áudio.</string>
+    <string name="erro_gravar_audio">Não foi possível iniciar a gravação de áudio.</string>
+    <string name="erro_audio_curto">Gravação muito curta ou inválida. Tente gravar novamente.</string>
+    <string name="erro_reproduzir_audio">Não foi possível reproduzir a nota de voz.</string>
+
     <string name="menu_excluir">Excluir</string>
     <string name="dialog_titulo_excluir">Excluir registro</string>
     <string name="dialog_mensagem_excluir">Deseja realmente excluir \"%1$s\"?</string>

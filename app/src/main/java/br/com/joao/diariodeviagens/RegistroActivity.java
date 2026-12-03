@@ -8,6 +8,8 @@ import android.graphics.Bitmap;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.media.MediaPlayer;
+import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -50,6 +52,7 @@ public class RegistroActivity extends AppCompatActivity {
 
     private static final int REQ_PERMISSAO_CAMERA = 100;
     private static final int REQ_PERMISSAO_LOCALIZACAO = 101;
+    private static final int REQ_PERMISSAO_AUDIO = 102;
     private static final long TIMEOUT_LOCALIZACAO_MS = 10000L;
     private static final int LARGURA_PREVIEW_PX = 900;
     private static final int ALTURA_PREVIEW_PX = 600;
@@ -58,6 +61,7 @@ public class RegistroActivity extends AppCompatActivity {
     private static final String KEY_TEM_COORDENADAS = "key_tem_coordenadas";
     private static final String KEY_LATITUDE = "key_latitude";
     private static final String KEY_LONGITUDE = "key_longitude";
+    private static final String KEY_CAMINHO_AUDIO = "key_caminho_audio";
 
     private TextInputEditText edtTitulo;
     private TextInputEditText edtLocal;
@@ -69,6 +73,10 @@ public class RegistroActivity extends AppCompatActivity {
     private TextView txtStatusFoto;
     private Button btnObterLocalizacao;
     private TextView txtCoordenadas;
+    private Button btnGravarAudio;
+    private Button btnPararAudio;
+    private Button btnOuvirAudio;
+    private TextView txtStatusAudio;
     private Button btnSalvar;
 
     private RegistroDAO registroDAO;
@@ -77,11 +85,18 @@ public class RegistroActivity extends AppCompatActivity {
     private String caminhoFotoTemporaria;
     private Double latitudeAtual;
     private Double longitudeAtual;
+    private String caminhoAudioAtual;
+    private String caminhoAudioTemporario;
 
     private LocationManager locationManager;
     private LocationListener locationListener;
     private final Handler handlerLocalizacao = new Handler(Looper.getMainLooper());
     private final Runnable timeoutLocalizacaoRunnable = this::tratarTimeoutLocalizacao;
+
+    private MediaRecorder mediaRecorder;
+    private MediaPlayer mediaPlayer;
+    private boolean gravandoAudio;
+    private boolean reproduzindoAudio;
 
     private final Calendar calendarioSelecionado = Calendar.getInstance();
     private final SimpleDateFormat formatoData = new SimpleDateFormat("dd/MM/yyyy", new Locale("pt", "BR"));
@@ -119,6 +134,10 @@ public class RegistroActivity extends AppCompatActivity {
         txtStatusFoto = findViewById(R.id.txtStatusFoto);
         btnObterLocalizacao = findViewById(R.id.btnObterLocalizacao);
         txtCoordenadas = findViewById(R.id.txtCoordenadas);
+        btnGravarAudio = findViewById(R.id.btnGravarAudio);
+        btnPararAudio = findViewById(R.id.btnPararAudio);
+        btnOuvirAudio = findViewById(R.id.btnOuvirAudio);
+        txtStatusAudio = findViewById(R.id.txtStatusAudio);
         btnSalvar = findViewById(R.id.btnSalvar);
 
         registroEdicao = obterRegistroExtra();
@@ -136,10 +155,11 @@ public class RegistroActivity extends AppCompatActivity {
             atualizarCampoData();
         }
 
-        // Restaura caminhos de foto e coordenadas caso a Activity seja recriada.
+        // Restaura caminhos de foto, áudio e coordenadas caso a Activity seja recriada.
         if (savedInstanceState != null) {
             caminhoFotoAtual = savedInstanceState.getString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
             caminhoFotoTemporaria = savedInstanceState.getString(KEY_CAMINHO_FOTO_TEMP);
+            caminhoAudioAtual = savedInstanceState.getString(KEY_CAMINHO_AUDIO, caminhoAudioAtual);
             if (savedInstanceState.getBoolean(KEY_TEM_COORDENADAS, false)) {
                 latitudeAtual = savedInstanceState.getDouble(KEY_LATITUDE);
                 longitudeAtual = savedInstanceState.getDouble(KEY_LONGITUDE);
@@ -147,10 +167,14 @@ public class RegistroActivity extends AppCompatActivity {
         }
         atualizarExibicaoFoto();
         atualizarExibicaoLocalizacao();
+        atualizarExibicaoAudio();
 
         edtData.setOnClickListener(v -> abrirSeletorData());
         btnTirarFoto.setOnClickListener(v -> verificarPermissaoEAbrirCamera());
         btnObterLocalizacao.setOnClickListener(v -> verificarPermissaoEObterLocalizacao());
+        btnGravarAudio.setOnClickListener(v -> verificarPermissaoEGravarAudio());
+        btnPararAudio.setOnClickListener(v -> pararAudioEmAndamento());
+        btnOuvirAudio.setOnClickListener(v -> iniciarReproducaoAudio());
         btnSalvar.setOnClickListener(v -> salvarRegistro());
     }
 
@@ -159,6 +183,7 @@ public class RegistroActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
         outState.putString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
         outState.putString(KEY_CAMINHO_FOTO_TEMP, caminhoFotoTemporaria);
+        outState.putString(KEY_CAMINHO_AUDIO, caminhoAudioAtual);
         if (latitudeAtual != null && longitudeAtual != null) {
             outState.putBoolean(KEY_TEM_COORDENADAS, true);
             outState.putDouble(KEY_LATITUDE, latitudeAtual);
@@ -181,6 +206,12 @@ public class RegistroActivity extends AppCompatActivity {
             } else {
                 Toast.makeText(this, R.string.permissao_localizacao_negada, Toast.LENGTH_LONG).show();
             }
+        } else if (requestCode == REQ_PERMISSAO_AUDIO) {
+            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                iniciarGravacaoAudio();
+            } else {
+                Toast.makeText(this, R.string.permissao_audio_negada, Toast.LENGTH_LONG).show();
+            }
         }
     }
 
@@ -191,9 +222,23 @@ public class RegistroActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onStop() {
+        super.onStop();
+        // Libera microfone e player se o usuário sair da tela durante gravação ou reprodução.
+        if (gravandoAudio) {
+            pararGravacaoAudio(false);
+        }
+        if (reproduzindoAudio) {
+            pararReproducaoAudio();
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         super.onDestroy();
         pararBuscaLocalizacao();
+        liberarMediaRecorder();
+        liberarMediaPlayer();
         registroDAO.close();
     }
 
@@ -219,6 +264,7 @@ public class RegistroActivity extends AppCompatActivity {
         caminhoFotoAtual = registro.getCaminhoFoto();
         latitudeAtual = registro.getLatitude();
         longitudeAtual = registro.getLongitude();
+        caminhoAudioAtual = registro.getCaminhoAudio();
 
         // Sincroniza o calendário para o DatePickerDialog abrir na data já salva.
         if (!TextUtils.isEmpty(registro.getData())) {
@@ -459,6 +505,197 @@ public class RegistroActivity extends AppCompatActivity {
         }
     }
 
+    private void verificarPermissaoEGravarAudio() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            iniciarGravacaoAudio();
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.RECORD_AUDIO},
+                    REQ_PERMISSAO_AUDIO
+            );
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private MediaRecorder criarMediaRecorder() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            return new MediaRecorder(this);
+        }
+        return new MediaRecorder();
+    }
+
+    private void iniciarGravacaoAudio() {
+        if (gravandoAudio) {
+            return;
+        }
+        if (reproduzindoAudio) {
+            pararReproducaoAudio();
+        }
+
+        File diretorio = getExternalFilesDir(Environment.DIRECTORY_MUSIC);
+        if (diretorio == null) {
+            Toast.makeText(this, R.string.erro_gravar_audio, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+        File arquivoAudio = new File(diretorio, "AUDIO_" + timestamp + ".m4a");
+        caminhoAudioTemporario = arquivoAudio.getAbsolutePath();
+
+        try {
+            mediaRecorder = criarMediaRecorder();
+            mediaRecorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            mediaRecorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            mediaRecorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            mediaRecorder.setOutputFile(caminhoAudioTemporario);
+            mediaRecorder.prepare();
+            mediaRecorder.start();
+
+            gravandoAudio = true;
+            atualizarExibicaoAudio();
+            Toast.makeText(this, R.string.msg_gravacao_iniciada, Toast.LENGTH_SHORT).show();
+        } catch (IOException | RuntimeException e) {
+            liberarMediaRecorder();
+            descartarAudioTemporario();
+            gravandoAudio = false;
+            atualizarExibicaoAudio();
+            Toast.makeText(this, R.string.erro_gravar_audio, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pararAudioEmAndamento() {
+        if (gravandoAudio) {
+            pararGravacaoAudio(true);
+        } else if (reproduzindoAudio) {
+            pararReproducaoAudio();
+        }
+    }
+
+    private void pararGravacaoAudio(boolean exibirMensagem) {
+        if (!gravandoAudio || mediaRecorder == null) {
+            return;
+        }
+
+        boolean gravacaoValida = false;
+        try {
+            // stop() pode lançar RuntimeException se o usuário parar rápido demais sem áudio gravado.
+            mediaRecorder.stop();
+            if (!TextUtils.isEmpty(caminhoAudioTemporario)) {
+                File arquivo = new File(caminhoAudioTemporario);
+                gravacaoValida = arquivo.exists() && arquivo.length() > 0;
+            }
+        } catch (RuntimeException ignored) {
+            gravacaoValida = false;
+        } finally {
+            liberarMediaRecorder();
+            gravandoAudio = false;
+        }
+
+        if (gravacaoValida) {
+            caminhoAudioAtual = caminhoAudioTemporario;
+            caminhoAudioTemporario = null;
+            if (exibirMensagem) {
+                Toast.makeText(this, R.string.msg_audio_salvo, Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            descartarAudioTemporario();
+            if (exibirMensagem) {
+                Toast.makeText(this, R.string.erro_audio_curto, Toast.LENGTH_SHORT).show();
+            }
+        }
+        atualizarExibicaoAudio();
+    }
+
+    private void iniciarReproducaoAudio() {
+        if (gravandoAudio || !temAudioValido()) {
+            return;
+        }
+
+        pararReproducaoAudio();
+
+        try {
+            mediaPlayer = new MediaPlayer();
+            mediaPlayer.setDataSource(caminhoAudioAtual);
+            mediaPlayer.setOnCompletionListener(mp -> pararReproducaoAudio());
+            mediaPlayer.prepare();
+            mediaPlayer.start();
+
+            reproduzindoAudio = true;
+            atualizarExibicaoAudio();
+        } catch (IOException | RuntimeException e) {
+            liberarMediaPlayer();
+            reproduzindoAudio = false;
+            atualizarExibicaoAudio();
+            Toast.makeText(this, R.string.erro_reproduzir_audio, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void pararReproducaoAudio() {
+        if (mediaPlayer != null) {
+            try {
+                if (mediaPlayer.isPlaying()) {
+                    mediaPlayer.stop();
+                }
+            } catch (IllegalStateException ignored) {
+            }
+            liberarMediaPlayer();
+        }
+        reproduzindoAudio = false;
+        atualizarExibicaoAudio();
+    }
+
+    private void liberarMediaRecorder() {
+        if (mediaRecorder != null) {
+            mediaRecorder.release();
+            mediaRecorder = null;
+        }
+    }
+
+    private void liberarMediaPlayer() {
+        if (mediaPlayer != null) {
+            mediaPlayer.release();
+            mediaPlayer = null;
+        }
+    }
+
+    private void descartarAudioTemporario() {
+        if (!TextUtils.isEmpty(caminhoAudioTemporario)) {
+            File arquivo = new File(caminhoAudioTemporario);
+            if (arquivo.exists()) {
+                arquivo.delete();
+            }
+            caminhoAudioTemporario = null;
+        }
+    }
+
+    private boolean temAudioValido() {
+        if (TextUtils.isEmpty(caminhoAudioAtual)) {
+            return false;
+        }
+        File arquivo = new File(caminhoAudioAtual);
+        return arquivo.exists() && arquivo.length() > 0;
+    }
+
+    private void atualizarExibicaoAudio() {
+        boolean possuiAudio = temAudioValido();
+        btnGravarAudio.setEnabled(!gravandoAudio && !reproduzindoAudio);
+        btnPararAudio.setEnabled(gravandoAudio || reproduzindoAudio);
+        btnOuvirAudio.setEnabled(!gravandoAudio && !reproduzindoAudio && possuiAudio);
+
+        if (gravandoAudio) {
+            txtStatusAudio.setText(R.string.status_gravando_audio);
+        } else if (reproduzindoAudio) {
+            txtStatusAudio.setText(R.string.status_reproduzindo_audio);
+        } else if (possuiAudio) {
+            File arquivo = new File(caminhoAudioAtual);
+            txtStatusAudio.setText(getString(R.string.status_audio_salvo, arquivo.getName()));
+        } else {
+            txtStatusAudio.setText(R.string.status_sem_audio);
+        }
+    }
+
     private void abrirSeletorData() {
         int ano = calendarioSelecionado.get(Calendar.YEAR);
         int mes = calendarioSelecionado.get(Calendar.MONTH);
@@ -482,6 +719,13 @@ public class RegistroActivity extends AppCompatActivity {
     }
 
     private void salvarRegistro() {
+        if (gravandoAudio) {
+            pararGravacaoAudio(false);
+        }
+        if (reproduzindoAudio) {
+            pararReproducaoAudio();
+        }
+
         String titulo = obterTexto(edtTitulo);
         String local = obterTexto(edtLocal);
         String data = obterTexto(edtData);
@@ -516,6 +760,7 @@ public class RegistroActivity extends AppCompatActivity {
         registro.setCaminhoFoto(caminhoFotoAtual);
         registro.setLatitude(latitudeAtual);
         registro.setLongitude(longitudeAtual);
+        registro.setCaminhoAudio(caminhoAudioAtual);
 
         if (registroEdicao != null) {
             int linhasAtualizadas = registroDAO.atualizar(registro);
