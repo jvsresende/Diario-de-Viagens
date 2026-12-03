@@ -5,7 +5,6 @@
     <string name="btn_abrir_mapa">Ver no mapa</string>
     <string name="lista_vazia">Nenhum local registrado ainda.\nToque em "Novo registro" para começar seu diário.</string>
     <string name="descricao_miniatura_foto">Miniatura da foto do local</string>
-    <string name="aviso_mapa_em_breve">Tela de mapa será adicionada em breve.</string>
 
     <string name="titulo_novo_registro">Novo registro</string>
     <string name="titulo_editar_registro">Editar registro</string>
@@ -60,6 +59,9 @@
     <string name="erro_gravar_audio">Não foi possível iniciar a gravação de áudio.</string>
     <string name="erro_audio_curto">Gravação muito curta ou inválida. Tente gravar novamente.</string>
     <string name="erro_reproduzir_audio">Não foi possível reproduzir a nota de voz.</string>
+
+    <string name="titulo_mapa">Mapa de viagens</string>
+    <string name="marcador_data_local">%1$s • %2$s</string>
 
     <string name="menu_excluir">Excluir</string>
     <string name="dialog_titulo_excluir">Excluir registro</string>

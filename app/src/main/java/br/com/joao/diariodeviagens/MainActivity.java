@@ -64,9 +64,10 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
-        btnAbrirMapa.setOnClickListener(v ->
-                Toast.makeText(this, R.string.aviso_mapa_em_breve, Toast.LENGTH_SHORT).show()
-        );
+        btnAbrirMapa.setOnClickListener(v -> {
+            Intent intent = new Intent(this, MapaActivity.class);
+            startActivity(intent);
+        });
     }
 
     @Override
