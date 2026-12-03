@@ -5,10 +5,15 @@ import android.app.DatePickerDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.view.View;
@@ -44,10 +49,15 @@ public class RegistroActivity extends AppCompatActivity {
     public static final String EXTRA_REGISTRO = "extra_registro";
 
     private static final int REQ_PERMISSAO_CAMERA = 100;
+    private static final int REQ_PERMISSAO_LOCALIZACAO = 101;
+    private static final long TIMEOUT_LOCALIZACAO_MS = 10000L;
     private static final int LARGURA_PREVIEW_PX = 900;
     private static final int ALTURA_PREVIEW_PX = 600;
     private static final String KEY_CAMINHO_FOTO = "key_caminho_foto";
     private static final String KEY_CAMINHO_FOTO_TEMP = "key_caminho_foto_temp";
+    private static final String KEY_TEM_COORDENADAS = "key_tem_coordenadas";
+    private static final String KEY_LATITUDE = "key_latitude";
+    private static final String KEY_LONGITUDE = "key_longitude";
 
     private TextInputEditText edtTitulo;
     private TextInputEditText edtLocal;
@@ -57,12 +67,21 @@ public class RegistroActivity extends AppCompatActivity {
     private ImageView imgPreviewFoto;
     private Button btnTirarFoto;
     private TextView txtStatusFoto;
+    private Button btnObterLocalizacao;
+    private TextView txtCoordenadas;
     private Button btnSalvar;
 
     private RegistroDAO registroDAO;
     private RegistroModel registroEdicao;
     private String caminhoFotoAtual;
     private String caminhoFotoTemporaria;
+    private Double latitudeAtual;
+    private Double longitudeAtual;
+
+    private LocationManager locationManager;
+    private LocationListener locationListener;
+    private final Handler handlerLocalizacao = new Handler(Looper.getMainLooper());
+    private final Runnable timeoutLocalizacaoRunnable = this::tratarTimeoutLocalizacao;
 
     private final Calendar calendarioSelecionado = Calendar.getInstance();
     private final SimpleDateFormat formatoData = new SimpleDateFormat("dd/MM/yyyy", new Locale("pt", "BR"));
@@ -88,6 +107,7 @@ public class RegistroActivity extends AppCompatActivity {
         setContentView(R.layout.activity_registro);
 
         registroDAO = new RegistroDAO(this);
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
 
         edtTitulo = findViewById(R.id.edtTitulo);
         edtLocal = findViewById(R.id.edtLocal);
@@ -97,6 +117,8 @@ public class RegistroActivity extends AppCompatActivity {
         imgPreviewFoto = findViewById(R.id.imgPreviewFoto);
         btnTirarFoto = findViewById(R.id.btnTirarFoto);
         txtStatusFoto = findViewById(R.id.txtStatusFoto);
+        btnObterLocalizacao = findViewById(R.id.btnObterLocalizacao);
+        txtCoordenadas = findViewById(R.id.txtCoordenadas);
         btnSalvar = findViewById(R.id.btnSalvar);
 
         registroEdicao = obterRegistroExtra();
@@ -114,15 +136,21 @@ public class RegistroActivity extends AppCompatActivity {
             atualizarCampoData();
         }
 
-        // Restaura caminhos caso a Activity seja recriada enquanto o app de câmera está aberto.
+        // Restaura caminhos de foto e coordenadas caso a Activity seja recriada.
         if (savedInstanceState != null) {
             caminhoFotoAtual = savedInstanceState.getString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
             caminhoFotoTemporaria = savedInstanceState.getString(KEY_CAMINHO_FOTO_TEMP);
+            if (savedInstanceState.getBoolean(KEY_TEM_COORDENADAS, false)) {
+                latitudeAtual = savedInstanceState.getDouble(KEY_LATITUDE);
+                longitudeAtual = savedInstanceState.getDouble(KEY_LONGITUDE);
+            }
         }
         atualizarExibicaoFoto();
+        atualizarExibicaoLocalizacao();
 
         edtData.setOnClickListener(v -> abrirSeletorData());
         btnTirarFoto.setOnClickListener(v -> verificarPermissaoEAbrirCamera());
+        btnObterLocalizacao.setOnClickListener(v -> verificarPermissaoEObterLocalizacao());
         btnSalvar.setOnClickListener(v -> salvarRegistro());
     }
 
@@ -131,6 +159,11 @@ public class RegistroActivity extends AppCompatActivity {
         super.onSaveInstanceState(outState);
         outState.putString(KEY_CAMINHO_FOTO, caminhoFotoAtual);
         outState.putString(KEY_CAMINHO_FOTO_TEMP, caminhoFotoTemporaria);
+        if (latitudeAtual != null && longitudeAtual != null) {
+            outState.putBoolean(KEY_TEM_COORDENADAS, true);
+            outState.putDouble(KEY_LATITUDE, latitudeAtual);
+            outState.putDouble(KEY_LONGITUDE, longitudeAtual);
+        }
     }
 
     @Override
@@ -141,6 +174,12 @@ public class RegistroActivity extends AppCompatActivity {
                 abrirCamera();
             } else {
                 Toast.makeText(this, R.string.permissao_camera_negada, Toast.LENGTH_LONG).show();
+            }
+        } else if (requestCode == REQ_PERMISSAO_LOCALIZACAO) {
+            if (temPermissaoLocalizacao()) {
+                obterLocalizacaoAtual();
+            } else {
+                Toast.makeText(this, R.string.permissao_localizacao_negada, Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -154,6 +193,7 @@ public class RegistroActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        pararBuscaLocalizacao();
         registroDAO.close();
     }
 
@@ -177,6 +217,8 @@ public class RegistroActivity extends AppCompatActivity {
         ratingAvaliacao.setRating(registro.getAvaliacao());
         btnSalvar.setText(R.string.btn_atualizar_registro);
         caminhoFotoAtual = registro.getCaminhoFoto();
+        latitudeAtual = registro.getLatitude();
+        longitudeAtual = registro.getLongitude();
 
         // Sincroniza o calendário para o DatePickerDialog abrir na data já salva.
         if (!TextUtils.isEmpty(registro.getData())) {
@@ -270,6 +312,153 @@ public class RegistroActivity extends AppCompatActivity {
         }
     }
 
+    private boolean temPermissaoLocalizacao() {
+        boolean temFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        boolean temCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+        return temFine || temCoarse;
+    }
+
+    private boolean temPermissaoLocalizacaoPrecisa() {
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void verificarPermissaoEObterLocalizacao() {
+        if (temPermissaoLocalizacao()) {
+            obterLocalizacaoAtual();
+        } else {
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                    },
+                    REQ_PERMISSAO_LOCALIZACAO
+            );
+        }
+    }
+
+    private void obterLocalizacaoAtual() {
+        if (locationManager == null) {
+            Toast.makeText(this, R.string.erro_localizacao_indisponivel, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        boolean gpsAtivo = temPermissaoLocalizacaoPrecisa()
+                && locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER);
+        boolean redeAtiva = locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER);
+
+        if (!gpsAtivo && !redeAtiva) {
+            Toast.makeText(this, R.string.erro_gps_desativado, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        pararBuscaLocalizacao();
+        btnObterLocalizacao.setEnabled(false);
+        txtCoordenadas.setText(R.string.status_buscando_localizacao);
+
+        // Classe anônima completa para evitar AbstractMethodError em Android 6 a 8 (minSdk 23).
+        locationListener = new LocationListener() {
+            @Override
+            public void onLocationChanged(@NonNull Location location) {
+                latitudeAtual = location.getLatitude();
+                longitudeAtual = location.getLongitude();
+                pararBuscaLocalizacao();
+                atualizarExibicaoLocalizacao();
+                Toast.makeText(RegistroActivity.this, R.string.msg_localizacao_obtida, Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onStatusChanged(String provider, int status, Bundle extras) {
+            }
+
+            @Override
+            public void onProviderEnabled(@NonNull String provider) {
+            }
+
+            @Override
+            public void onProviderDisabled(@NonNull String provider) {
+            }
+        };
+
+        try {
+            if (gpsAtivo) {
+                locationManager.requestLocationUpdates(
+                        LocationManager.GPS_PROVIDER, 0L, 0f, locationListener
+                );
+            }
+            if (redeAtiva) {
+                locationManager.requestLocationUpdates(
+                        LocationManager.NETWORK_PROVIDER, 0L, 0f, locationListener
+                );
+            }
+            // Se nenhum provedor responder dentro do tempo limite, tenta a última posição conhecida.
+            handlerLocalizacao.postDelayed(timeoutLocalizacaoRunnable, TIMEOUT_LOCALIZACAO_MS);
+        } catch (SecurityException e) {
+            pararBuscaLocalizacao();
+            atualizarExibicaoLocalizacao();
+            Toast.makeText(this, R.string.permissao_localizacao_negada, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void tratarTimeoutLocalizacao() {
+        pararBuscaLocalizacao();
+        Location ultimaLocalizacao = obterUltimaLocalizacaoConhecida();
+        if (ultimaLocalizacao != null) {
+            latitudeAtual = ultimaLocalizacao.getLatitude();
+            longitudeAtual = ultimaLocalizacao.getLongitude();
+            atualizarExibicaoLocalizacao();
+            Toast.makeText(this, R.string.msg_localizacao_cache_obtida, Toast.LENGTH_SHORT).show();
+        } else {
+            atualizarExibicaoLocalizacao();
+            Toast.makeText(this, R.string.erro_localizacao_indisponivel, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private Location obterUltimaLocalizacaoConhecida() {
+        if (locationManager == null || !temPermissaoLocalizacao()) {
+            return null;
+        }
+        Location melhor = null;
+        try {
+            if (temPermissaoLocalizacaoPrecisa()) {
+                melhor = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER);
+            }
+            Location rede = locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER);
+            if (melhor == null || (rede != null && rede.getTime() > melhor.getTime())) {
+                melhor = rede;
+            }
+        } catch (SecurityException ignored) {
+        }
+        return melhor;
+    }
+
+    private void pararBuscaLocalizacao() {
+        handlerLocalizacao.removeCallbacks(timeoutLocalizacaoRunnable);
+        if (locationManager != null && locationListener != null) {
+            try {
+                locationManager.removeUpdates(locationListener);
+            } catch (SecurityException ignored) {
+            }
+            locationListener = null;
+        }
+        if (btnObterLocalizacao != null) {
+            btnObterLocalizacao.setEnabled(true);
+        }
+    }
+
+    private void atualizarExibicaoLocalizacao() {
+        if (latitudeAtual != null && longitudeAtual != null) {
+            txtCoordenadas.setText(getString(R.string.status_coordenadas, latitudeAtual, longitudeAtual));
+            btnObterLocalizacao.setText(R.string.btn_atualizar_localizacao);
+        } else {
+            txtCoordenadas.setText(R.string.status_sem_localizacao);
+            btnObterLocalizacao.setText(R.string.btn_obter_localizacao);
+        }
+    }
+
     private void abrirSeletorData() {
         int ano = calendarioSelecionado.get(Calendar.YEAR);
         int mes = calendarioSelecionado.get(Calendar.MONTH);
@@ -325,6 +514,8 @@ public class RegistroActivity extends AppCompatActivity {
         registro.setObservacoes(observacoes);
         registro.setAvaliacao(avaliacao);
         registro.setCaminhoFoto(caminhoFotoAtual);
+        registro.setLatitude(latitudeAtual);
+        registro.setLongitude(longitudeAtual);
 
         if (registroEdicao != null) {
             int linhasAtualizadas = registroDAO.atualizar(registro);

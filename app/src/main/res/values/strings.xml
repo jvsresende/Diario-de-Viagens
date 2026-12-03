@@ -34,6 +34,18 @@
     <string name="erro_sem_app_camera">Nenhum aplicativo de câmera encontrado no dispositivo.</string>
     <string name="erro_criar_arquivo_foto">Não foi possível criar o arquivo para salvar a foto.</string>
 
+    <string name="label_localizacao">Localização GPS</string>
+    <string name="btn_obter_localizacao">Obter localização atual</string>
+    <string name="btn_atualizar_localizacao">Atualizar localização</string>
+    <string name="status_sem_localizacao">Nenhuma localização registrada</string>
+    <string name="status_buscando_localizacao">Buscando localização atual...</string>
+    <string name="status_coordenadas">Latitude: %1$.6f\nLongitude: %2$.6f</string>
+    <string name="msg_localizacao_obtida">Localização obtida com sucesso!</string>
+    <string name="msg_localizacao_cache_obtida">Última localização conhecida obtida.</string>
+    <string name="permissao_localizacao_negada">Permissão de localização negada. Você ainda pode salvar o registro sem GPS.</string>
+    <string name="erro_gps_desativado">Ative o GPS ou a localização do aparelho para obter as coordenadas.</string>
+    <string name="erro_localizacao_indisponivel">Não foi possível obter a localização no momento. Tente novamente em local aberto.</string>
+
     <string name="menu_excluir">Excluir</string>
     <string name="dialog_titulo_excluir">Excluir registro</string>
     <string name="dialog_mensagem_excluir">Deseja realmente excluir \"%1$s\"?</string>
