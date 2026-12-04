@@ -62,6 +62,12 @@
 
     <string name="titulo_mapa">Mapa de viagens</string>
     <string name="marcador_data_local">%1$s • %2$s</string>
+    <string name="marcador_toque_editar">Toque para editar registro</string>
+    <string name="aviso_mapa_sem_registros">Nenhum registro cadastrado ainda. Cadastre um local com GPS para visualizá-lo no mapa.</string>
+    <string name="aviso_mapa_nenhum_com_gps">Nenhum dos %1$d registros possui coordenadas GPS. Edite um registro e capture a localização.</string>
+    <string name="aviso_mapa_toast_sem_gps">Nenhum registro com coordenadas GPS encontrado.</string>
+    <string name="aviso_mapa_parcial_gps">Exibindo %1$d registro(s) no mapa • %2$d sem coordenadas GPS.</string>
+    <string name="erro_registro_nao_encontrado">Registro não encontrado no banco de dados.</string>
 
     <string name="menu_excluir">Excluir</string>
     <string name="dialog_titulo_excluir">Excluir registro</string>
